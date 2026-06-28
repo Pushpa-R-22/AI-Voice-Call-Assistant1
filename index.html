@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VoiceBridge AI — Accessibility & Translation Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🤖</div>
+    <div>
+      <div class="logo-text">VoiceBridge AI</div>
+      <div class="logo-sub">Accessibility Assistant & 100+ Language Translator</div>
+    </div>
+  </div>
+  <div class="header-controls">
+    <label class="ctrl-label">Accessibility Preset</label>
+    <select class="pill-select" id="profileSelect" onchange="applyProfile(this.value)">
+      <option value="none">None</option>
+      <option value="deaf">Deaf Mode</option>
+      <option value="mute">Mute Mode</option>
+      <option value="vis">Visually Impaired</option>
+    </select>
+    <label class="ctrl-label">Target Language</label>
+    <select class="pill-select" id="langSelect">
+      <option value="en-US">English (US)</option>
+      <option value="es-ES">Spanish (Español)</option>
+      <option value="hi-IN">Hindi (हिन्दी)</option>
+      <option value="ta-IN">Tamil (தமிழ்)</option>
+      <option value="fr-FR">French (Français)</option>
+      <option value="de-DE">German (Deutsch)</option>
+      <option value="zh-CN">Chinese (Simplified)</option>
+      <option value="ja-JP">Japanese (日本語)</option>
+    </select>
+    <button class="btn sm" onclick="toggleTheme()">☀️ Theme</button>
+  </div>
+</header>
+
+<div class="status-bar">
+  <div class="status-indicator"><div class="dot" id="globalListenDot"></div><span>Mic</span></div>
+  <div class="status-indicator"><div class="dot" id="globalSpeakDot"></div><span>Speaker</span></div>
+  <div class="status-indicator"><div class="dot" id="globalMuteDot"></div><span>Self Muted</span></div>
+  <div class="wave wave-hidden" id="waveAnim"><span></span><span></span><span></span><span></span><span></span></div>
+  <span class="badge idle" id="statusBadge">Idle</span>
+  <span class="mute-info" id="muteInfo">🔇 Your voice muted — Remote partner audio ON</span>
+  <div style="margin-left:auto;font-size:12px;color:var(--muted)" id="clockEl"></div>
+</div>
+
+<div class="main-layout">
+  <div class="chat-panel">
+    <div id="chatBox">
+      <div class="msg-row other">
+        <div class="msg-who">System</div>
+        <div class="bubble other">Welcome to VoiceBridge AI. Press <strong>Start Listening</strong> to speak, or use the panel tools to translate your inputs into 100+ languages with synthesized speech.</div>
+        <div class="bubble-meta">just now</div>
+      </div>
+    </div>
+
+    <div class="trans-row">
+      <label>🌐 AI Context Translation Engine (Active Dropdown Auto-Targeting)</label>
+      <label class="toggle-switch">
+        <input type="checkbox" id="translateToggle" checked />
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+
+    <div class="bottom-zone">
+      <div class="action-row">
+        <button class="btn primary" id="listenBtn" onclick="startListening()"><span>🎤</span> Start Listening</button>
+        <button class="btn" onclick="replayLast()">🔊 Replay</button>
+        <button class="btn danger" id="muteBtn" onclick="toggleMute()">🔇 Mute Self</button>
+        <button class="btn sm" onclick="toggleLargeText()">🔎 Large Text</button>
+        <button class="btn sm" onclick="exportChat()">💾 Export</button>
+        <button class="btn sm" onclick="toggleTheme()">🌙 Theme</button>
+      </div>
+
+      <div class="quick-row">
+        <span style="font-size:11px;color:var(--muted);align-self:center">Quick:</span>
+        <button class="quick-btn" onclick="quickReply('Yes')">Yes ✅</button>
+        <button class="quick-btn" onclick="quickReply('No')">No ❌</button>
+        <button class="quick-btn" onclick="quickReply('Please wait')">⏳ Wait</button>
+        <button class="quick-btn" onclick="quickReply('Thank you')">🙏 Thanks</button>
+        <button class="quick-btn" onclick="quickReply('I cannot hear you')">Can't hear</button>
+        <button class="quick-btn" onclick="quickReply('Please repeat')">Repeat</button>
+      </div>
+
+      <div class="input-row">
+        <input class="chat-input" id="replyText" placeholder="Type a reply — will be translated & spoken…" onkeydown="if(event.key==='Enter') speakReply()" />
+        <button class="btn primary" onclick="speakReply()">Send 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="panel-section">
+      <div class="panel-title">Remote Partner Simulation</div>
+      <div class="call-mode-row">
+        <span style="font-size:13px;font-weight:500">Call Mode</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="callModeToggle" onchange="handleCallModeToggle()" />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="remote-status">
+        <div class="r-indicator"><div class="dot" id="remoteListenDot"></div> Listening</div>
+        <div class="r-indicator"><div class="dot" id="remoteSpeakDot"></div> Speaking</div>
+      </div>
+      <div class="btn-row" style="margin-bottom:10px">
+        <button class="btn success sm" id="remoteStartBtn" onclick="startRemoteListening()" disabled>▶ Start Remote Mic</button>
+        <button class="btn sm" onclick="stopRemoteListening()">■ Stop</button>
+      </div>
+      <div class="field-label">Type as remote partner</div>
+      <input class="full-input" id="remoteText" placeholder="Remote message…" onkeydown="if(event.key==='Enter') sendRemoteTyped()" />
+      <div class="btn-row">
+        <button class="btn sm primary" onclick="sendRemoteTyped()">Send</button>
+        <button class="btn sm" onclick="sendRemoteQuick('I am on my way')">On my way</button>
+        <button class="btn sm" onclick="sendRemoteQuick('I cannot speak right now')">Can't speak</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Profile Presets</div>
+      <div class="profile-grid">
+        <div class="profile-card" id="pc-deaf" onclick="applyProfile('deaf')">
+          <div class="p-icon">🦻</div><div class="p-name">Deaf Mode</div>
+          <div class="p-desc">Text only, no audio</div>
+        </div>
+        <div class="profile-card" id="pc-mute" onclick="applyProfile('mute')">
+          <div class="p-icon">🤐</div><div class="p-name">Mute Mode</div>
+          <div class="p-desc">Your mic off, remote ON</div>
+        </div>
+        <div class="profile-card" id="pc-vis" onclick="applyProfile('vis')">
+          <div class="p-icon">👁️</div><div class="p-name">Visually Impaired</div>
+          <div class="p-desc">Large text + audio</div>
+        </div>
+        <div class="profile-card" id="pc-none" onclick="applyProfile('none')">
+          <div class="p-icon">🔄</div><div class="p-name">Clear</div>
+          <div class="p-desc">Reset settings</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Voice Matrix Settings</div>
+      <div class="voice-controls">
+        <div>
+          <div class="field-label">Voice</div>
+          <select class="full-input" id="voiceSelect" style="margin-bottom:0"></select>
+        </div>
+        <div>
+          <div class="field-label">Speed</div>
+          <div class="slider-row">
+            <span class="slider-val">🐢</span>
+            <input id="speedControl" type="range" min="0.6" max="1.6" step="0.1" value="1" oninput="document.getElementById('speedVal').textContent=this.value+'x'" />
+            <span class="slider-val">🐇</span>
+            <span class="slider-val" id="speedVal">1x</span>
+          </div>
+        </div>
+        <div>
+          <div class="field-label">Pitch</div>
+          <div class="slider-row">
+            <span class="slider-val">↓</span>
+            <input id="pitchControl" type="range" min="0.5" max="2" step="0.1" value="1" oninput="document.getElementById('pitchVal').textContent=this.value" />
+            <span class="slider-val">↑</span>
+            <span class="slider-val" id="pitchVal">1</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">How to Use</div>
+      <div class="note-box">
+        <strong>🔇 Mute Self</strong> — Silences outbound microphone tracking and voice pipeline.<br><br>
+        <strong>🌐 AI Context Engine</strong> — Converts and speaks text across 100+ native country codes.<br><br>
+        <strong>🟢 Active Listening</strong> — Audio is tracked. Text visually streams into the log interface.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
